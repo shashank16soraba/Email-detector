@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>Phishing Email Detector</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            /* Define a CSS Variable for easy color switching */
+            --accent-color: #667eea;
+            --secondary-accent: #764ba2;
+            --background-start: #e0e9f3; /* Lighter blue-gray */
+            --background-end: #cdd9e5;   /* Slightly darker blue-gray */
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Inter', sans-serif; /* Modern, Professional Font */
+            /* --- NEW BACKGROUND STYLES START --- */
+            background-color: var(--background-start); /* Fallback color */
+            background-image:
+                linear-gradient(135deg, var(--background-start) 0%, var(--background-end) 100%), /* Main gradient */
+                url('data:image/svg+xml;utf8,<svg width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"><defs><pattern id="smallGrid" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M 10 0 L 0 0 L 0 10" fill="none" stroke="%23cccccc" stroke-width="0.1" /></pattern><pattern id="grid" width="100" height="100" patternUnits="userSpaceOnUse"><rect width="100" height="100" fill="url(%23smallGrid)" /><path d="M 100 0 L 0 0 L 0 100" fill="none" stroke="%23cccccc" stroke-width="0.1" /></pattern></defs><rect width="100%" height="100%" fill="url(%23grid)" /></svg>'); /* Subtle SVG grid pattern */
+            background-size: cover; /* Cover the entire background */
+            background-attachment: fixed; /* Keep background fixed during scroll */
+            /* --- NEW BACKGROUND STYLES END --- */
+
+            min-height: 100vh;
+            padding: 20px;
+            color: #333;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .container {
+            max-width: 700px;
+            width: 100%;
+            margin: 0 auto; /* Centered with flex in body */
+            background: white;
+            border-radius: 20px; /* Slightly rounder edges */
+            /* Enhanced, deeper shadow for a 'floating' effect */
+            box-shadow: 0 15px 35px rgba(0,0,0,0.15), 0 5px 15px rgba(0,0,0,0.1);
+            padding: 40px;
+            border-top: 5px solid var(--accent-color); /* Subtle accent line */
+        }
+        h1 {
+            text-align: center;
+            color: #1a1a1a;
+            margin-bottom: 5px;
+            font-size: 2.2rem;
+            font-weight: 700;
+        }
+        .subtitle {
+            text-align: center;
+            color: #777;
+            margin-bottom: 35px;
+            font-size: 1rem;
+            font-weight: 400;
+        }
+        .input-group {
+            margin-bottom: 25px;
+        }
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #444;
+            font-size: 0.95rem;
+        }
+        input, textarea {
+            width: 100%;
+            padding: 14px; /* Larger padding for better touch targets */
+            border: 1px solid #e0e0e0;
+            border-radius: 12px; /* Rounder inputs */
+            font-size: 1rem;
+            transition: all 0.3s;
+            resize: none;
+        }
+        input:focus, textarea:focus {
+            outline: none;
+            border-color: var(--accent-color);
+            /* Subtle inner shadow on focus */
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.2); 
+        }
+        button {
+            /* Gradient Button */
+            background: linear-gradient(90deg, var(--accent-color) 0%, var(--secondary-accent) 100%);
+            color: white;
+            border: none;
+            padding: 15px 24px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            border-radius: 12px;
+            cursor: pointer;
+            width: 100%;
+            transition: all 0.3s ease;
+            margin-top: 15px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        button:hover {
+            background: linear-gradient(90deg, #5a6fd8 0%, #6d4294 100%);
+            transform: translateY(-2px); /* Lift effect on hover */
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+        
+        /* RESULT SECTION STYLES */
+        .result {
+            margin-top: 35px;
+            padding: 25px;
+            border-radius: 16px;
+            background: #ffffff;
+            /* Dynamic border color set by JS */
+            border: 2px solid var(--score-color, #eee); 
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+            display: none;
+            transition: all 0.5s ease;
+        }
+        .alert-title { 
+            display: flex; 
+            align-items: center; 
+            margin-bottom: 15px;
+            font-size: 1.5rem;
+            font-weight: 700;
+        }
+        .alert-red { color: #d32f2f; }
+        .alert-orange { color: #f57c00; }
+        .alert-green { color: #388e3c; }
+        .emoji {
+            font-size: 1.5em;
+            margin-right: 10px;
+        }
+        
+        #reasons {
+            margin-top: 15px;
+            padding-left: 20px;
+            list-style-type: '👉 '; /* Custom bullet point */
+        }
+        #reasons li {
+            margin-bottom: 8px;
+            color: #555;
+            padding-left: 5px;
+        }
+        
+        /* Score Visualizer */
+        .score-visualizer {
+            display: flex;
+            align-items: center;
+            margin-top: 15px;
+            gap: 20px;
+        }
+        .score-visualizer strong {
+            font-size: 1.1rem;
+            color: #333;
+        }
+        
+        /* CSS Progress Bar */
+        .progress-bar {
+            flex-grow: 1;
+            height: 15px;
+            background-color: #e0e0e0;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+        .progress-fill {
+            height: 100%;
+            background-color: var(--score-color, #555);
+            transition: width 1s ease-in-out; /* Smooth fill animation */
+            border-radius: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Phishing Email Detector</h1>
+        <p class="subtitle">Secure your inbox. Analyze email headers and body content instantly.</p>
+
+        <form id="phishingForm">
+            <div class="input-group">
+                <label for="sender">Sender Email</label>
+                <input type="email" id="sender" placeholder="e.g., security-alert@micros0ft.net" required />
+            </div>
+
+            <div class="input-group">
+                <label for="subject">Email Subject</label>
+                <input type="text" id="subject" placeholder="e.g., URGENT: Your Account Has Been Suspended" required />
+            </div>
+
+            <div class="input-group">
+                <label for="body">Email Body</label>
+                <textarea id="body" rows="6" placeholder="Paste the full email content here..." required></textarea>
+            </div>
+
+            <button type="submit">Analyze Email Content</button>
+        </form>
+
+        <div id="result" class="result">
+            <div id="alert-title" class="alert-title"></div>
+            
+            <div class="score-visualizer">
+                <strong>Risk Score: <span id="score"></span>%</strong>
+                <div class="progress-bar">
+                    <div id="progress-fill" class="progress-fill" style="width: 0%;"></div>
+                </div>
+            </div>
+
+            <h3 style="margin-top: 20px; color: #333;">Analysis Breakdown:</h3>
+            <ul id="reasons"></ul>
+        </div>
+    </div>
+
+    <script>
+        // === PHISHING DETECTION LOGIC (Using the corrected logic) ===
+        function detectPhishing(sender, subject, body) {
+            let score = 0;
+            const reasons = [];
+
+            const keywords = ["verify", "urgent", "login", "click here", "update", "password",
+                              "account", "suspend", "security", "immediate", "confirm", "bank", "invoice"];
+            const text = (subject + " " + body).toLowerCase();
+            const found = keywords.filter(kw => text.includes(kw));
+            
+            if (found.length > 0) {
+                const shown = found.slice(0, 3);
+                reasons.push(`High-pressure keywords detected: ${shown.map(k => k).join(", ")}${found.length > 3 ? '...' : ''}`);
+                score += 10 * found.length;
+            }
+
+            const urlPattern = /https?:\/\/[^\s]+/gi;
+            const urls = body.match(urlPattern) || [];
+            
+            if (urls.length > 0) {
+                reasons.push(`Contains ${urls.length} external link(s). Be careful when clicking!`);
+                score += 20 * urls.length;
+            }
+
+            const safeDomains = ["gmail.com", "yahoo.com", "outlook.com", "icloud.com", "protonmail.com"];
+            let domain = '';
+            try {
+                domain = sender.split("@").pop().toLowerCase();
+                if (domain && !safeDomains.includes(domain)) {
+                    // Check for common typo domains (e.g., micros0ft.com)
+                    if (domain.includes('0') || domain.includes('1') || domain.includes('-')) {
+                        reasons.push(`Suspicious domain characters or format: @${domain}`);
+                        score += 40;
+                    } else {
+                        reasons.push(`Non-generic sender domain: @${domain} (Proceed with caution)`);
+                        score += 15;
+                    }
+                } else if (!domain) {
+                    reasons.push("Invalid sender email format (No domain found)");
+                    score += 25;
+                }
+            } catch (e) {
+                reasons.push("Invalid sender email format");
+                score += 25;
+            }
+
+            score = Math.min(score, 100);
+            return { score, reasons };
+        }
+
+        // === FORM SUBMIT (Updated to handle visual elements) ===
+        document.getElementById('phishingForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+
+            const sender = document.getElementById('sender').value.trim();
+            const subject = document.getElementById('subject').value.trim();
+            const body = document.getElementById('body').value.trim();
+
+            const { score, reasons } = detectPhishing(sender, subject, body);
+
+            let alertText, colorClass, emojiText, scoreColor;
+            if (score >= 80) {
+                alertText = "HIGH ALERT - Phishing Risk Detected 🚨";
+                colorClass = "alert-red";
+                emojiText = "🚨";
+                scoreColor = "#d32f2f";
+            } else if (score >= 50) {
+                alertText = "MEDIUM ALERT - Suspicious Email 🟠";
+                colorClass = "alert-orange";
+                emojiText = "🟠";
+                scoreColor = "#f57c00";
+            } else {
+                alertText = "LOW ALERT - Email Appears Safe ✅";
+                colorClass = "alert-green";
+                emojiText = "✅";
+                scoreColor = "#388e3c";
+            }
+            
+            // Set CSS Variable for dynamic coloring of the result box and progress bar
+            document.documentElement.style.setProperty('--score-color', scoreColor);
+
+            const result = document.getElementById('result');
+            result.style.display = 'block';
+
+            const title = document.getElementById('alert-title');
+            title.innerHTML = `<span class="emoji">${emojiText}</span><span>${alertText}</span>`;
+            title.className = colorClass + ' alert-title'; // Keep the flex class
+
+            document.getElementById('score').textContent = score;
+
+            // Animate the progress bar
+            const progressFill = document.getElementById('progress-fill');
+            // Must set the style in JS to trigger the transition effect
+            progressFill.style.width = `${score}%`; 
+
+            const reasonsList = document.getElementById('reasons');
+            reasonsList.innerHTML = '';
+            reasons.forEach(reason => {
+                const li = document.createElement('li');
+                li.textContent = reason;
+                reasonsList.appendChild(li);
+            });
+        });
+    </script>
+</body>
+</html>
